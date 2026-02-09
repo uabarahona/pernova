@@ -1,14 +1,20 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { SaleRow } from '@/lib/supabase'
+import { useWorkspace } from '@/features/workspaces/use-workspace'
 
 export function useSales() {
+  const { currentWorkspace } = useWorkspace()
+  const workspaceId = currentWorkspace?.id
+
   return useQuery({
-    queryKey: ['sales'],
+    queryKey: ['sales', workspaceId],
+    enabled: !!workspaceId,
     queryFn: async (): Promise<SaleRow[]> => {
       const { data, error } = await supabase
         .from('sales')
         .select('*')
+        .eq('workspace_id', workspaceId!)
         .is('deleted_at', null)
         .order('date', { ascending: false })
 
@@ -34,13 +40,16 @@ interface CreateSaleInput {
 
 export function useCreateSale() {
   const queryClient = useQueryClient()
+  const { currentWorkspace } = useWorkspace()
 
   return useMutation({
     mutationFn: async (input: CreateSaleInput) => {
+      if (!currentWorkspace) throw new Error('No workspace selected')
+
       // 1. Insert the sale
       const { data: sale, error: saleError } = await supabase
         .from('sales')
-        .insert(input)
+        .insert({ ...input, workspace_id: currentWorkspace.id })
         .select()
         .single()
 

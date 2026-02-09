@@ -10,19 +10,19 @@ export interface InvestorAccount {
 
 export interface DashboardStats {
   totalSales: number
-  sebasNetProfit: number
+  ownerNetProfit: number
   globalNetProfit: number
   globalMarginPercent: number
   operationalExpenses: number
   personalExpenses: number
   activeStockValue: number
-  sebasInvestedActive: number
+  ownerInvestedActive: number
   othersInvestedActive: number
   investorsList: InvestorAccount[]
   totalDebt: number
   cashOnHand: number
-  sebasCash: number
-  totalAdvancedBySebas: number
+  ownerCash: number
+  totalAdvancedByOwner: number
   totalInventoryPaidFromCash: number
 }
 
@@ -41,22 +41,27 @@ export function getCostForSale(
   return (totalItemCost / capacity) * decantSize
 }
 
+/**
+ * @param ownerName - The name used as the "owner" investor (previously hardcoded as "Sebas").
+ *   Items whose investor matches this name are considered self-owned.
+ */
 export function calculateStats(
   inventory: InventoryItem[],
   sales: SaleRow[],
   expenses: ExpenseRow[],
-  payments: InvestorPaymentRow[]
+  payments: InvestorPaymentRow[],
+  ownerName: string = 'Yo'
 ): DashboardStats {
-  let sebasNetProfit = 0
+  let ownerNetProfit = 0
   let globalNetProfit = 0
   let totalSales = 0
   let activeStockValue = 0
-  let sebasInvestedActive = 0
+  let ownerInvestedActive = 0
   let othersInvestedActive = 0
   let operationalExpenses = 0
   let personalExpenses = 0
   let totalPaidToInvestors = 0
-  let totalAdvancedBySebas = 0
+  let totalAdvancedByOwner = 0
   let totalInventoryPaidFromCash = 0
 
   const investorsMap: Record<string, { capital: number; profit: number; paid: number }> = {}
@@ -72,20 +77,20 @@ export function calculateStats(
     }
 
     extraCosts.forEach((cost) => {
-      if (cost.paid_by === 'Sebas') totalAdvancedBySebas += cost.amount
+      if (cost.paid_by === ownerName) totalAdvancedByOwner += cost.amount
     })
 
     if (item.status !== 'sold') {
       const currentItemValue = totalItemCost * percentRemaining
       activeStockValue += currentItemValue
 
-      if (item.investor === 'Sebas') {
-        sebasInvestedActive += currentItemValue
+      if (item.investor === ownerName) {
+        ownerInvestedActive += currentItemValue
       } else {
         othersInvestedActive += currentItemValue
       }
 
-      if (item.investor && item.investor !== 'Sebas') {
+      if (item.investor && item.investor !== ownerName) {
         if (!investorsMap[item.investor])
           investorsMap[item.investor] = { capital: 0, profit: 0, paid: 0 }
         investorsMap[item.investor].capital += currentItemValue
@@ -96,10 +101,10 @@ export function calculateStats(
   // 2. Sales
   sales.forEach((sale) => {
     totalSales += sale.price
-    sebasNetProfit += sale.split_owner_bs
+    ownerNetProfit += sale.split_owner_bs
     globalNetProfit += sale.profit
 
-    if (sale.investor && sale.investor !== 'Sebas') {
+    if (sale.investor && sale.investor !== ownerName) {
       if (!investorsMap[sale.investor])
         investorsMap[sale.investor] = { capital: 0, profit: 0, paid: 0 }
       investorsMap[sale.investor].profit += sale.split_investor_bs
@@ -110,7 +115,7 @@ export function calculateStats(
   // 3. Payments & Expenses
   payments.forEach((pay) => {
     totalPaidToInvestors += pay.amount
-    if (pay.investor && pay.investor !== 'Sebas') {
+    if (pay.investor && pay.investor !== ownerName) {
       if (!investorsMap[pay.investor])
         investorsMap[pay.investor] = { capital: 0, profit: 0, paid: 0 }
       investorsMap[pay.investor].paid += pay.amount
@@ -127,7 +132,7 @@ export function calculateStats(
     operationalExpenses -
     personalExpenses -
     totalPaidToInvestors -
-    totalAdvancedBySebas -
+    totalAdvancedByOwner -
     totalInventoryPaidFromCash
 
   let totalDebt = 0
@@ -138,27 +143,27 @@ export function calculateStats(
     return { name, totalOwed: owed, ...data }
   })
 
-  const sebasCash = cashOnHand - totalDebt
-  const finalSebasNetProfit = sebasNetProfit - operationalExpenses
+  const ownerCash = cashOnHand - totalDebt
+  const finalOwnerNetProfit = ownerNetProfit - operationalExpenses
   const finalGlobalNetProfit = globalNetProfit - operationalExpenses
   const globalMarginPercent =
     totalSales > 0 ? (finalGlobalNetProfit / totalSales) * 100 : 0
 
   return {
     totalSales,
-    sebasNetProfit: finalSebasNetProfit,
+    ownerNetProfit: finalOwnerNetProfit,
     globalNetProfit: finalGlobalNetProfit,
     globalMarginPercent,
     operationalExpenses,
     personalExpenses,
     activeStockValue,
-    sebasInvestedActive,
+    ownerInvestedActive,
     othersInvestedActive,
     investorsList,
     totalDebt,
     cashOnHand,
-    sebasCash,
-    totalAdvancedBySebas,
+    ownerCash,
+    totalAdvancedByOwner,
     totalInventoryPaidFromCash,
   }
 }

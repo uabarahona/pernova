@@ -2,6 +2,7 @@ import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Pencil, DollarSign, Scale } from 'lucide-react'
 import { useInventory } from './inventory-queries'
+import { useAuth } from '@/features/auth/use-auth'
 import type { InventoryItem } from '@/lib/supabase'
 
 interface InventoryPageProps {
@@ -18,6 +19,8 @@ export default function InventoryPage({
   onSellItem,
 }: InventoryPageProps) {
   const { data: inventory = [], isLoading } = useInventory()
+  const { user } = useAuth()
+  const ownerName = user?.email?.split('@')[0] ?? 'Yo'
 
   if (isLoading) {
     return (
@@ -49,7 +52,7 @@ export default function InventoryPage({
                 <span className="text-[10px] text-gray-500 uppercase font-bold tracking-wider truncate">
                   {item.brand}
                 </span>
-                {item.investor !== 'Sebas' && (
+                {item.investor !== ownerName && (
                   <Badge color="purple" className="text-[9px] px-1 py-0">
                     {item.investor}
                   </Badge>

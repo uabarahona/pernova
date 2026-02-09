@@ -12,6 +12,7 @@ import {
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/use-auth'
+import WorkspaceSelector from '@/features/workspaces/workspace-selector'
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Resumen' },
@@ -53,6 +54,9 @@ export default function Layout({ onAddItem }: LayoutProps) {
             <span className="text-white font-bold text-xs">SP</span>
           </div>
           <span className="text-base font-bold">Manager</span>
+        </div>
+        <div className="mb-4 px-1">
+          <WorkspaceSelector />
         </div>
         <nav className="space-y-1 flex-1">
           {navItems.map((item) => (
@@ -100,6 +104,9 @@ export default function Layout({ onAddItem }: LayoutProps) {
               <button onClick={() => setMobileMenuOpen(false)}>
                 <X size={20} className="text-gray-400" />
               </button>
+            </div>
+            <div className="mb-4 px-1">
+              <WorkspaceSelector />
             </div>
             <nav className="space-y-1 flex-1">
               {navItems.map((item) => (

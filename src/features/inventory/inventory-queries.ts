@@ -1,16 +1,22 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import type { InventoryItem, InventoryRow, ExtraCostRow } from '@/lib/supabase'
+import { useWorkspace } from '@/features/workspaces/use-workspace'
 
 // --- Queries ---
 
 export function useInventory() {
+  const { currentWorkspace } = useWorkspace()
+  const workspaceId = currentWorkspace?.id
+
   return useQuery({
-    queryKey: ['inventory'],
+    queryKey: ['inventory', workspaceId],
+    enabled: !!workspaceId,
     queryFn: async (): Promise<InventoryItem[]> => {
       const { data: items, error } = await supabase
         .from('inventory')
         .select('*')
+        .eq('workspace_id', workspaceId!)
         .order('created_at', { ascending: false })
 
       if (error) throw error
@@ -18,6 +24,7 @@ export function useInventory() {
       const { data: costs, error: costsError } = await supabase
         .from('extra_costs')
         .select('*')
+        .eq('workspace_id', workspaceId!)
 
       if (costsError) throw costsError
 
@@ -47,12 +54,16 @@ interface CreateItemInput {
 
 export function useCreateItem() {
   const queryClient = useQueryClient()
+  const { currentWorkspace } = useWorkspace()
 
   return useMutation({
     mutationFn: async (input: CreateItemInput) => {
+      if (!currentWorkspace) throw new Error('No workspace selected')
+
       const { data, error } = await supabase
         .from('inventory')
         .insert({
+          workspace_id: currentWorkspace.id,
           name: input.name,
           brand: input.brand,
           base_cost: input.base_cost,
@@ -177,6 +188,7 @@ export function useAdjustStock() {
 
 export function useAddExtraCost() {
   const queryClient = useQueryClient()
+  const { currentWorkspace } = useWorkspace()
 
   return useMutation({
     mutationFn: async (input: {
@@ -185,9 +197,11 @@ export function useAddExtraCost() {
       amount: number
       paid_by: string
     }) => {
+      if (!currentWorkspace) throw new Error('No workspace selected')
+
       const { data, error } = await supabase
         .from('extra_costs')
-        .insert(input)
+        .insert({ ...input, workspace_id: currentWorkspace.id })
         .select()
         .single()
 

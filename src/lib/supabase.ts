@@ -11,9 +11,37 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
 // --- Database Types ---
 
+// --- Workspace Types ---
+
+export interface WorkspaceRow {
+  id: string
+  name: string
+  created_by: string
+  created_at: string
+}
+
+export interface WorkspaceMemberRow {
+  id: string
+  workspace_id: string
+  user_id: string
+  role: 'owner' | 'member'
+  joined_at: string
+}
+
+export interface WorkspaceInvitationRow {
+  id: string
+  workspace_id: string
+  email: string
+  invited_by: string
+  status: 'pending' | 'accepted' | 'expired'
+  created_at: string
+  expires_at: string
+}
+
 export interface InventoryRow {
   id: string
   user_id: string
+  workspace_id: string
   name: string
   brand: string
   base_cost: number
@@ -34,6 +62,7 @@ export interface InventoryRow {
 export interface ExtraCostRow {
   id: string
   user_id: string
+  workspace_id: string
   item_id: string
   description: string
   amount: number
@@ -44,6 +73,7 @@ export interface ExtraCostRow {
 export interface SaleRow {
   id: string
   user_id: string
+  workspace_id: string
   item_id: string | null
   item_name: string
   date: string
@@ -63,6 +93,7 @@ export interface SaleRow {
 export interface ExpenseRow {
   id: string
   user_id: string
+  workspace_id: string
   description: string
   amount: number
   category: 'operational' | 'personal'
@@ -73,6 +104,7 @@ export interface ExpenseRow {
 export interface InvestorPaymentRow {
   id: string
   user_id: string
+  workspace_id: string
   investor: string
   amount: number
   date: string

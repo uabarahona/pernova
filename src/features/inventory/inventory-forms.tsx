@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useCreateItem, useUpdateItem, useAddExtraCost, useDeleteExtraCost, useAdjustStock } from './inventory-queries'
 import { useCreateExpense } from '@/features/finances/finances-queries'
 import { useStats } from '@/features/dashboard/use-stats'
+import { useAuth } from '@/features/auth/use-auth'
 import type { InventoryItem } from '@/lib/supabase'
 import { todayISO } from '@/lib/utils'
 
@@ -63,7 +64,7 @@ function getInitialState(editItem: InventoryItem | null): ItemFormState {
     remaining: '100',
     tracking: '',
     isUsed: false,
-    investor: 'Sebas',
+    investor: 'Yo',
     splitOwner: '70',
     splitInvestor: '30',
     fundingSource: 'pocket',
@@ -72,6 +73,9 @@ function getInitialState(editItem: InventoryItem | null): ItemFormState {
 }
 
 export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemModalProps) {
+  const { user } = useAuth()
+  const ownerName = user?.email?.split('@')[0] ?? 'Yo'
+
   const [form, setForm] = useState<ItemFormState>(getInitialState(editItem))
   const createItem = useCreateItem()
   const updateItem = useUpdateItem()
@@ -81,9 +85,14 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
 
   useEffect(() => {
     if (open) {
-      setForm(getInitialState(editItem))
+      const initial = getInitialState(editItem)
+      // Set default investor to current user if creating
+      if (!editItem) {
+        initial.investor = ownerName
+      }
+      setForm(initial)
     }
-  }, [open, editItem])
+  }, [open, editItem, ownerName])
 
   const handleSave = async () => {
     const paidFromCash =
@@ -93,8 +102,8 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
           ? Number(form.paidFromCash)
           : 0
 
-    const splitOwner = form.investor === 'Sebas' ? 100 : Number(form.splitOwner)
-    const splitInvestor = form.investor === 'Sebas' ? 0 : Number(form.splitInvestor)
+    const splitOwner = form.investor === ownerName ? 100 : Number(form.splitOwner)
+    const splitInvestor = form.investor === ownerName ? 0 : Number(form.splitInvestor)
 
     if (isEditing && editItem) {
       await updateItem.mutateAsync({
@@ -171,7 +180,7 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
                 <Coins size={12} className="mr-1" /> ¿Origen del Dinero?
               </span>
               <span className="text-[10px] text-blue-600">
-                Disp: Bs {Math.round(stats.sebasCash)}
+                Disp: Bs {Math.round(stats.ownerCash)}
               </span>
             </div>
             <div className="flex space-x-2 text-xs mb-2">
@@ -217,22 +226,22 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
               </label>
               <select
                 className="text-xs border border-purple-200 rounded p-1"
-                value={form.investor === 'Sebas' ? 'Sebas' : 'Otro'}
+                value={form.investor === ownerName ? ownerName : 'Otro'}
                 onChange={(e) => {
                   const val = e.target.value
                   setForm({
                     ...form,
-                    investor: val === 'Sebas' ? 'Sebas' : '',
-                    splitOwner: val === 'Sebas' ? '100' : '70',
-                    splitInvestor: val === 'Sebas' ? '0' : '30',
+                    investor: val === ownerName ? ownerName : '',
+                    splitOwner: val === ownerName ? '100' : '70',
+                    splitInvestor: val === ownerName ? '0' : '30',
                   })
                 }}
               >
-                <option value="Sebas">Yo (Sebas)</option>
+                <option value={ownerName}>Yo ({ownerName})</option>
                 <option value="Otro">Otro Inversor</option>
               </select>
             </div>
-            {form.investor !== 'Sebas' && (
+            {form.investor !== ownerName && (
               <div className="space-y-2">
                 <Input
                   className="border-purple-200"
@@ -242,7 +251,7 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
                 />
                 <div className="flex items-center space-x-2">
                   <div className="flex-1">
-                    <label className="text-[10px] text-purple-600">Comisión Sebas %</label>
+                    <label className="text-[10px] text-purple-600">Mi Comisión %</label>
                     <Input
                       type="number"
                       className="border-purple-200 text-xs"
@@ -318,9 +327,12 @@ interface ProductCostsModalProps {
 }
 
 export function ProductCostsModal({ open, onOpenChange, item }: ProductCostsModalProps) {
+  const { user } = useAuth()
+  const ownerName = user?.email?.split('@')[0] ?? 'Yo'
+
   const [desc, setDesc] = useState('')
   const [amount, setAmount] = useState('')
-  const [paidBy, setPaidBy] = useState('Sebas')
+  const [paidBy, setPaidBy] = useState(ownerName)
 
   const addCost = useAddExtraCost()
   const deleteCost = useDeleteExtraCost()
@@ -337,7 +349,7 @@ export function ProductCostsModal({ open, onOpenChange, item }: ProductCostsModa
     })
     setDesc('')
     setAmount('')
-    setPaidBy('Sebas')
+    setPaidBy(ownerName)
   }
 
   return (
@@ -419,8 +431,8 @@ export function ProductCostsModal({ open, onOpenChange, item }: ProductCostsModa
                   value={paidBy}
                   onChange={(e) => setPaidBy(e.target.value)}
                 >
-                  <option value="Sebas">Sebas (Yo)</option>
-                  {item.investor !== 'Sebas' && (
+                  <option value={ownerName}>{ownerName} (Yo)</option>
+                  {item.investor !== ownerName && (
                     <option value={item.investor}>{item.investor}</option>
                   )}
                 </select>

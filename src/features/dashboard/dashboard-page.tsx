@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useStats } from './use-stats'
 import { useReceiveItem } from '@/features/inventory/inventory-queries'
+import { useAuth } from '@/features/auth/use-auth'
 import { formatCurrency } from '@/lib/utils'
 import type { InventoryItem } from '@/lib/supabase'
 import type { InvestorAccount } from '@/lib/calculations'
@@ -36,6 +37,8 @@ export default function DashboardPage({
   onPayInvestor,
 }: DashboardPageProps) {
   const { stats, inventory, isLoading } = useStats()
+  const { user } = useAuth()
+  const ownerName = user?.email?.split('@')[0] ?? 'Yo'
   const receiveItem = useReceiveItem()
 
   const [showCashBreakdown, setShowCashBreakdown] = useState(false)
@@ -79,9 +82,9 @@ export default function DashboardPage({
             </div>
             <div className="flex items-end space-x-2">
               <p
-                className={`text-3xl font-bold ${stats.sebasNetProfit >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
+                className={`text-3xl font-bold ${stats.ownerNetProfit >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
               >
-                {formatCurrency(stats.sebasNetProfit)}
+                {formatCurrency(stats.ownerNetProfit)}
               </p>
             </div>
             <div className="flex justify-between items-center mt-3 pt-3 border-t border-gray-800">
@@ -199,7 +202,7 @@ export default function DashboardPage({
                       <div>
                         <div className="flex items-center space-x-2">
                           <p className="text-sm font-bold text-gray-900">{item.name}</p>
-                          {item.investor !== 'Sebas' && (
+                          {item.investor !== ownerName && (
                             <Badge color="purple" className="text-[9px] px-1 py-0">
                               {item.investor}
                             </Badge>
@@ -276,7 +279,7 @@ export default function DashboardPage({
                           <p className="text-sm font-medium text-gray-900">{item.name}</p>
                           <div className="flex items-center space-x-1">
                             <span className="text-[10px] text-gray-500">{item.brand}</span>
-                            {item.investor !== 'Sebas' && (
+                            {item.investor !== ownerName && (
                               <Badge
                                 color="purple"
                                 className="px-1 text-[9px] py-0"
@@ -416,7 +419,7 @@ export default function DashboardPage({
                   <p className="text-[10px] text-gray-400">Dinero libre para usar</p>
                 </div>
                 <span className="font-bold text-emerald-600 text-lg">
-                  {formatCurrency(stats.sebasCash)}
+                  {formatCurrency(stats.ownerCash)}
                 </span>
               </div>
             </div>
@@ -452,13 +455,13 @@ export default function DashboardPage({
               <div className="flex justify-between items-center">
                 <p className="text-sm font-bold text-purple-700">Ganancia Inversores</p>
                 <span className="font-medium text-gray-600">
-                  {formatCurrency(stats.globalNetProfit - stats.sebasNetProfit)}
+                  {formatCurrency(stats.globalNetProfit - stats.ownerNetProfit)}
                 </span>
               </div>
               <div className="flex justify-between items-center pt-2 border-t border-dashed border-gray-200">
                 <p className="text-sm font-bold text-emerald-700">Tu Ganancia Neta</p>
                 <span className="font-bold text-emerald-600 text-lg">
-                  {formatCurrency(stats.sebasNetProfit)}
+                  {formatCurrency(stats.ownerNetProfit)}
                 </span>
               </div>
             </div>
@@ -498,7 +501,7 @@ export default function DashboardPage({
               <div className="flex justify-between items-center pt-2 border-t border-dashed border-gray-200">
                 <p className="text-sm font-bold text-emerald-700">Tu Capital</p>
                 <span className="font-bold text-emerald-600 text-lg">
-                  {formatCurrency(stats.sebasInvestedActive)}
+                  {formatCurrency(stats.ownerInvestedActive)}
                 </span>
               </div>
             </div>

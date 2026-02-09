@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useCreateSale } from './sales-queries'
 import { getItemTotalCost, getCostForSale } from '@/lib/calculations'
 import { todayISO } from '@/lib/utils'
+import { useAuth } from '@/features/auth/use-auth'
 import type { InventoryItem } from '@/lib/supabase'
 
 interface SaleModalProps {
@@ -16,6 +17,9 @@ interface SaleModalProps {
 }
 
 export default function SaleModal({ open, onOpenChange, item }: SaleModalProps) {
+  const { user } = useAuth()
+  const ownerName = user?.email?.split('@')[0] ?? 'Yo'
+
   const [price, setPrice] = useState('')
   const [type, setType] = useState<'whole' | 'decant'>('whole')
   const [decantSize, setDecantSize] = useState(5)
@@ -188,8 +192,8 @@ export default function SaleModal({ open, onOpenChange, item }: SaleModalProps) 
             )}
           </div>
 
-          {/* Profit Split (only for non-Sebas investors) */}
-          {item.investor !== 'Sebas' && Number(price) > 0 && (
+          {/* Profit Split (only for non-owner investors) */}
+          {item.investor !== ownerName && Number(price) > 0 && (
             <div className="bg-purple-50 p-4 rounded-xl border border-purple-100">
               <div className="flex justify-between items-center mb-3">
                 <span className="text-xs font-bold text-purple-800 flex items-center">
@@ -202,7 +206,7 @@ export default function SaleModal({ open, onOpenChange, item }: SaleModalProps) 
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] text-purple-700 font-bold mb-1 block">
-                    Tu Parte (Sebas)
+                    Tu Parte ({ownerName})
                   </label>
                   <div className="relative mb-2">
                     <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-xs">

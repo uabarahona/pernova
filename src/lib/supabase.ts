@@ -1,0 +1,88 @@
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error('Missing Supabase environment variables. Check .env.local')
+}
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+// --- Database Types ---
+
+export interface InventoryRow {
+  id: string
+  user_id: string
+  name: string
+  brand: string
+  base_cost: number
+  paid_from_cash: number
+  price: number
+  status: 'transit' | 'stock' | 'sold'
+  type: string
+  capacity: number
+  remaining: number
+  tracking: string | null
+  investor: string
+  profit_split_owner: number
+  profit_split_investor: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ExtraCostRow {
+  id: string
+  user_id: string
+  item_id: string
+  description: string
+  amount: number
+  paid_by: string
+  created_at: string
+}
+
+export interface SaleRow {
+  id: string
+  user_id: string
+  item_id: string | null
+  item_name: string
+  date: string
+  type: 'whole' | 'decant'
+  decant_size: number | null
+  price: number
+  cost: number
+  profit: number
+  investor: string | null
+  split_owner_bs: number
+  split_investor_bs: number
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+}
+
+export interface ExpenseRow {
+  id: string
+  user_id: string
+  description: string
+  amount: number
+  category: 'operational' | 'personal'
+  date: string
+  created_at: string
+}
+
+export interface InvestorPaymentRow {
+  id: string
+  user_id: string
+  investor: string
+  amount: number
+  date: string
+  note: string | null
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+}
+
+// Inventory item with extra costs joined
+export interface InventoryItem extends InventoryRow {
+  extra_costs: ExtraCostRow[]
+}

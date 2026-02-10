@@ -55,6 +55,9 @@ export interface InventoryRow {
   investor: string
   profit_split_owner: number
   profit_split_investor: number
+  client_prepayment: number
+  client_name: string | null
+  expected_sell_price: number
   created_at: string
   updated_at: string
 }
@@ -112,6 +115,17 @@ export interface InvestorPaymentRow {
   created_at: string
   updated_at: string
   deleted_at: string | null
+}
+
+export interface CapitalContributionRow {
+  id: string
+  user_id: string
+  workspace_id: string
+  investor: string
+  amount: number
+  date: string
+  note: string | null
+  created_at: string
 }
 
 // Inventory item with extra costs joined

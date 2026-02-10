@@ -49,6 +49,9 @@ interface CreateItemInput {
   profit_split_owner: number
   profit_split_investor: number
   paid_from_cash: number
+  client_prepayment?: number
+  client_name?: string | null
+  expected_sell_price?: number
   status?: 'transit' | 'stock' | 'sold'
 }
 
@@ -74,6 +77,9 @@ export function useCreateItem() {
           profit_split_owner: input.profit_split_owner,
           profit_split_investor: input.profit_split_investor,
           paid_from_cash: input.paid_from_cash,
+          client_prepayment: input.client_prepayment || 0,
+          client_name: input.client_name || null,
+          expected_sell_price: input.expected_sell_price || 0,
           status: input.status || 'transit',
           price: 0,
           type: 'whole',
@@ -102,6 +108,9 @@ interface UpdateItemInput {
   profit_split_owner: number
   profit_split_investor: number
   paid_from_cash: number
+  client_prepayment?: number
+  client_name?: string | null
+  expected_sell_price?: number
 }
 
 export function useUpdateItem() {
@@ -122,6 +131,9 @@ export function useUpdateItem() {
           profit_split_owner: input.profit_split_owner,
           profit_split_investor: input.profit_split_investor,
           paid_from_cash: input.paid_from_cash,
+          client_prepayment: input.client_prepayment || 0,
+          client_name: input.client_name || null,
+          expected_sell_price: input.expected_sell_price || 0,
         })
         .eq('id', input.id)
         .select()

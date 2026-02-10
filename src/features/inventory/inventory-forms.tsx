@@ -32,6 +32,11 @@ interface ItemFormState {
   splitInvestor: string
   fundingSource: 'pocket' | 'cash' | 'mixed'
   paidFromCash: string
+  hasClient: boolean
+  clientName: string
+  clientPrepayment: string
+  sellPriceKnown: boolean
+  expectedSellPrice: string
 }
 
 function getInitialState(editItem: InventoryItem | null): ItemFormState {
@@ -54,6 +59,11 @@ function getInitialState(editItem: InventoryItem | null): ItemFormState {
             ? 'mixed'
             : 'pocket',
       paidFromCash: String(editItem.paid_from_cash || 0),
+      hasClient: (editItem.client_prepayment || 0) > 0,
+      clientName: editItem.client_name || '',
+      clientPrepayment: String(editItem.client_prepayment || 0),
+      sellPriceKnown: (editItem.expected_sell_price || 0) > 0,
+      expectedSellPrice: String(editItem.expected_sell_price || 0),
     }
   }
   return {
@@ -69,6 +79,11 @@ function getInitialState(editItem: InventoryItem | null): ItemFormState {
     splitInvestor: '30',
     fundingSource: 'pocket',
     paidFromCash: '0',
+    hasClient: false,
+    clientName: '',
+    clientPrepayment: '0',
+    sellPriceKnown: false,
+    expectedSellPrice: '0',
   }
 }
 
@@ -82,6 +97,11 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
   const { stats } = useStats()
 
   const isEditing = !!editItem
+
+  // Get investor's available capital
+  const investorCapital = stats.capitalBalances.find(
+    (c) => c.name === form.investor
+  )?.available ?? 0
 
   useEffect(() => {
     if (open) {
@@ -118,6 +138,9 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
         profit_split_owner: splitOwner,
         profit_split_investor: splitInvestor,
         paid_from_cash: paidFromCash,
+        client_prepayment: form.hasClient ? Number(form.clientPrepayment) : 0,
+        client_name: form.hasClient ? form.clientName || null : null,
+        expected_sell_price: form.sellPriceKnown ? Number(form.expectedSellPrice) : 0,
       })
     } else {
       await createItem.mutateAsync({
@@ -131,6 +154,9 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
         profit_split_owner: splitOwner,
         profit_split_investor: splitInvestor,
         paid_from_cash: paidFromCash,
+        client_prepayment: form.hasClient ? Number(form.clientPrepayment) : 0,
+        client_name: form.hasClient ? form.clientName || null : null,
+        expected_sell_price: form.sellPriceKnown ? Number(form.expectedSellPrice) : 0,
       })
     }
     onOpenChange(false)
@@ -266,6 +292,111 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
                     />
                   </div>
                 </div>
+              </div>
+            )}
+            {/* Show investor's available capital if they have some */}
+            {investorCapital > 0 && (
+              <div className="mt-2 p-2 bg-purple-100 rounded text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-purple-700 font-medium">
+                    Capital disponible de {form.investor === ownerName ? 'Yo' : form.investor}:
+                  </span>
+                  <span className="font-bold text-purple-900">Bs {Math.round(investorCapital)}</span>
+                </div>
+                {Number(form.baseCost) > investorCapital && Number(form.baseCost) > 0 && (
+                  <p className="text-[10px] text-orange-600 mt-1">
+                    ⚠ El costo excede el capital disponible por Bs {Math.round(Number(form.baseCost) - investorCapital)}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Client Pre-payment */}
+          <div className="bg-amber-50 p-3 rounded-lg border border-amber-100">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-amber-800">
+                ¿Ya tienes un cliente?
+              </label>
+              <button
+                onClick={() => setForm({ ...form, hasClient: !form.hasClient, clientName: '', clientPrepayment: '0', sellPriceKnown: false, expectedSellPrice: '0' })}
+                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                  form.hasClient ? 'bg-amber-500' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                    form.hasClient ? 'translate-x-4.5' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+            {form.hasClient && (
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-amber-800 mb-1">
+                    Nombre del Cliente
+                  </label>
+                  <Input
+                    className="border-amber-200 text-xs"
+                    placeholder="Nombre del cliente"
+                    value={form.clientName}
+                    onChange={(e) => setForm({ ...form, clientName: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-amber-800 mb-1">
+                    Monto Prepagado (Bs)
+                  </label>
+                  <Input
+                    type="number"
+                    className="border-amber-200 text-xs"
+                    placeholder="Ej. 2500"
+                    value={form.clientPrepayment}
+                    onChange={(e) => setForm({ ...form, clientPrepayment: e.target.value })}
+                  />
+                </div>
+                <div className="flex items-center justify-between mt-1">
+                  <label className="text-[10px] font-bold text-amber-800">
+                    ¿Precio de venta definido?
+                  </label>
+                  <button
+                    onClick={() => setForm({ ...form, sellPriceKnown: !form.sellPriceKnown, expectedSellPrice: '0' })}
+                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                      form.sellPriceKnown ? 'bg-amber-500' : 'bg-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                        form.sellPriceKnown ? 'translate-x-4.5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+                {form.sellPriceKnown && (
+                  <div>
+                    <label className="block text-[10px] font-bold text-amber-800 mb-1">
+                      Precio de Venta Esperado (Bs)
+                    </label>
+                    <Input
+                      type="number"
+                      className="border-amber-200 text-xs"
+                      placeholder="Ej. 3000"
+                      value={form.expectedSellPrice}
+                      onChange={(e) => setForm({ ...form, expectedSellPrice: e.target.value })}
+                    />
+                    {Number(form.expectedSellPrice) > 0 && Number(form.clientPrepayment) > 0 && (
+                      <p className="text-[10px] text-amber-700 mt-1">
+                        Restante por cobrar: <span className="font-bold">Bs {Number(form.expectedSellPrice) - Number(form.clientPrepayment)}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
+                {!form.sellPriceKnown && Number(form.clientPrepayment) > 0 && (
+                  <p className="text-[10px] text-amber-600 italic">
+                    Se definirá el precio al recibir el producto
+                  </p>
+                )}
               </div>
             )}
           </div>

@@ -37,6 +37,7 @@ interface ItemFormState {
   clientPrepayment: string
   sellPriceKnown: boolean
   expectedSellPrice: string
+  depositFundedPurchase: boolean
 }
 
 function getInitialState(editItem: InventoryItem | null): ItemFormState {
@@ -64,6 +65,7 @@ function getInitialState(editItem: InventoryItem | null): ItemFormState {
       clientPrepayment: String(editItem.client_prepayment || 0),
       sellPriceKnown: (editItem.expected_sell_price || 0) > 0,
       expectedSellPrice: String(editItem.expected_sell_price || 0),
+      depositFundedPurchase: editItem.deposit_funded_purchase ?? true,
     }
   }
   return {
@@ -84,6 +86,7 @@ function getInitialState(editItem: InventoryItem | null): ItemFormState {
     clientPrepayment: '0',
     sellPriceKnown: false,
     expectedSellPrice: '0',
+    depositFundedPurchase: true,
   }
 }
 
@@ -164,6 +167,7 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
         client_prepayment: form.hasClient ? Number(form.clientPrepayment) : 0,
         client_name: form.hasClient ? form.clientName || null : null,
         expected_sell_price: form.sellPriceKnown ? Number(form.expectedSellPrice) : 0,
+        deposit_funded_purchase: form.hasClient ? form.depositFundedPurchase : true,
       })
     } else {
       await createItem.mutateAsync({
@@ -180,6 +184,7 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
         client_prepayment: form.hasClient ? Number(form.clientPrepayment) : 0,
         client_name: form.hasClient ? form.clientName || null : null,
         expected_sell_price: form.sellPriceKnown ? Number(form.expectedSellPrice) : 0,
+        deposit_funded_purchase: form.hasClient ? form.depositFundedPurchase : true,
       })
     }
     onOpenChange(false)
@@ -386,7 +391,7 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
                 ¿Ya tienes un cliente?
               </label>
               <button
-                onClick={() => setForm({ ...form, hasClient: !form.hasClient, clientName: '', clientPrepayment: '0', sellPriceKnown: false, expectedSellPrice: '0' })}
+                onClick={() => setForm({ ...form, hasClient: !form.hasClient, clientName: '', clientPrepayment: '0', sellPriceKnown: false, expectedSellPrice: '0', depositFundedPurchase: true })}
                 className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
                   form.hasClient ? 'bg-amber-500' : 'bg-gray-300'
                 }`}
@@ -423,6 +428,30 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
                     onChange={(e) => setForm({ ...form, clientPrepayment: e.target.value })}
                   />
                 </div>
+                {Number(form.clientPrepayment) > 0 && (
+                  <div className="flex items-center justify-between mt-1">
+                    <label className="text-[10px] font-bold text-amber-800">
+                      ¿Este dinero ayudó a comprar el perfume?
+                    </label>
+                    <button
+                      onClick={() => setForm({ ...form, depositFundedPurchase: !form.depositFundedPurchase })}
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                        form.depositFundedPurchase ? 'bg-amber-500' : 'bg-gray-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                          form.depositFundedPurchase ? 'translate-x-4.5' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
+                {Number(form.clientPrepayment) > 0 && !form.depositFundedPurchase && (
+                  <p className="text-[10px] text-amber-600 italic">
+                    El perfume ya estaba comprado — el depósito es una reserva (cash en caja)
+                  </p>
+                )}
                 <div className="flex items-center justify-between mt-1">
                   <label className="text-[10px] font-bold text-amber-800">
                     ¿Precio de venta definido?

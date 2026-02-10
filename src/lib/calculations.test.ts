@@ -25,6 +25,7 @@ function makeItem(overrides: Partial<InventoryItem> = {}): InventoryItem {
     client_prepayment: 0,
     client_name: null,
     expected_sell_price: 0,
+    deposit_funded_purchase: true,
     created_at: '2025-01-01',
     updated_at: '2025-01-01',
     extra_costs: [],
@@ -142,7 +143,7 @@ describe('calculateStats', () => {
 
     it('capital + profit = cashOnHand when all sold, no expenses', () => {
       const stats = calculateStats(inventory, sales, [], [], OWNER)
-      expect(stats.totalCapitalInvested + stats.globalNetProfit + stats.netPrepaymentSurplus).toBe(stats.cashOnHand)
+      expect(stats.totalCapitalInvested + stats.globalNetProfit + stats.clientDepositsOnUnsold).toBe(stats.cashOnHand)
     })
   })
 
@@ -152,9 +153,9 @@ describe('calculateStats', () => {
       makeItem({ name: 'P4', base_cost: 3000, status: 'transit', client_prepayment: 3500, investor: OWNER }),
     ]
 
-    it('netPrepaymentSurplus = prepay - cost for unsold items', () => {
+    it('clientDepositsOnUnsold = prepay - cost for unsold items (funded=true)', () => {
       const stats = calculateStats(inventory, [], [], [], OWNER)
-      expect(stats.netPrepaymentSurplus).toBe(500)
+      expect(stats.clientDepositsOnUnsold).toBe(500)
     })
 
     it('cashOnHand includes prepay surplus', () => {
@@ -166,7 +167,7 @@ describe('calculateStats', () => {
       const soldItem = makeItem({ name: 'P4', base_cost: 3000, status: 'sold', client_prepayment: 3500, investor: OWNER })
       const sale = makeSale({ price: 4000, cost: 3000, profit: 1000, investor: OWNER, split_owner_bs: 1000, split_investor_bs: 0 })
       const stats = calculateStats([soldItem], [sale], [], [], OWNER)
-      expect(stats.netPrepaymentSurplus).toBe(0) // surplus only for unsold
+      expect(stats.clientDepositsOnUnsold).toBe(0) // surplus only for unsold
       expect(stats.cashOnHand).toBe(4000) // just the sale price
     })
   })
@@ -348,6 +349,127 @@ describe('calculateStats', () => {
       expect(stats.totalCapitalInvested).toBe(0)
       expect(stats.activeStockValue).toBe(0)
       expect(stats.totalDebt).toBe(0)
+      expect(stats.totalAssets).toBe(0)
+      expect(stats.businessValue).toBe(0)
+    })
+  })
+
+  describe('Scenario 9: Valor del Negocio (businessValue)', () => {
+    it('businessValue = cash + inventory (no debt subtracted)', () => {
+      const inventory = [
+        makeItem({ name: 'P1', base_cost: 5000, status: 'transit', investor: OWNER }),
+      ]
+      const sale = makeSale({ price: 12000, cost: 8000, profit: 4000, investor: OWNER, split_owner_bs: 4000, split_investor_bs: 0 })
+      const stats = calculateStats(inventory, [sale], [], [], OWNER)
+      expect(stats.totalAssets).toBe(12000 + 5000) // cash + inventory
+      expect(stats.businessValue).toBe(17000) // no debt subtracted
+    })
+
+    it('businessValue does NOT subtract investor debt', () => {
+      const inventory = [
+        makeItem({ base_cost: 2000, status: 'sold', investor: 'Sebastian', profit_split_owner: 70, profit_split_investor: 30 }),
+      ]
+      const sales = [
+        makeSale({ price: 3000, cost: 2000, profit: 1000, investor: 'Sebastian', split_owner_bs: 700, split_investor_bs: 300 }),
+      ]
+      const stats = calculateStats(inventory, sales, [], [], OWNER)
+      // Assets: cash 3000, inventory 0 → 3000
+      // Debt: Sebastian 2000 cap + 300 profit = 2300
+      expect(stats.totalAssets).toBe(3000)
+      expect(stats.businessValue).toBe(3000) // NOT 700
+    })
+
+    it('full user scenario: prepays, cash purchases, investors', () => {
+      const inventory = [
+        makeItem({ name: 'P1', base_cost: 1000, status: 'sold', investor: OWNER }),
+        makeItem({ name: 'P2', base_cost: 2000, status: 'sold', investor: 'Sebastian', profit_split_owner: 70, profit_split_investor: 30 }),
+        makeItem({ name: 'P3', base_cost: 5000, status: 'sold', investor: OWNER, client_prepayment: 4500 }),
+        makeItem({ name: 'P4', base_cost: 3000, status: 'sold', investor: OWNER, client_prepayment: 3500 }),
+        makeItem({ name: 'P5', base_cost: 5000, status: 'transit', investor: OWNER, client_prepayment: 2000, paid_from_cash: 3000 }),
+      ]
+      const sales = [
+        makeSale({ price: 2000, cost: 1000, profit: 1000, investor: OWNER, split_owner_bs: 1000, split_investor_bs: 0 }),
+        makeSale({ price: 3000, cost: 2000, profit: 1000, investor: 'Sebastian', split_owner_bs: 700, split_investor_bs: 300 }),
+        makeSale({ price: 6000, cost: 5000, profit: 1000, investor: OWNER, split_owner_bs: 1000, split_investor_bs: 0 }),
+        makeSale({ price: 4000, cost: 3000, profit: 1000, investor: OWNER, split_owner_bs: 1000, split_investor_bs: 0 }),
+      ]
+      const stats = calculateStats(inventory, sales, [], [], OWNER)
+      expect(stats.cashOnHand).toBe(12000)
+      expect(stats.activeStockValue).toBe(5000)
+      expect(stats.totalAssets).toBe(17000)
+      expect(stats.totalDebt).toBe(2300)
+      expect(stats.businessValue).toBe(17000) // totalAssets, NOT 14700
+    })
+  })
+
+  describe('Scenario 10: Deposit post-purchase (Imagination case)', () => {
+    // Item bought from pocket (new money), client deposits LATER → deposit_funded_purchase = false
+    // Full deposit is cash in box
+    it('deposit_funded_purchase=false → full deposit counts as cash', () => {
+      const item = makeItem({
+        name: 'Imagination',
+        base_cost: 4542,
+        status: 'stock',
+        investor: OWNER,
+        client_prepayment: 3800,
+        deposit_funded_purchase: false,
+      })
+      const stats = calculateStats([item], [], [], [], OWNER)
+      expect(stats.clientDepositsOnUnsold).toBe(3800)
+      expect(stats.cashOnHand).toBe(3800)
+    })
+
+    it('deposit_funded_purchase=true → only surplus counts (default behavior)', () => {
+      const item = makeItem({
+        name: 'Imagination',
+        base_cost: 4542,
+        status: 'stock',
+        investor: OWNER,
+        client_prepayment: 3800,
+        deposit_funded_purchase: true,
+      })
+      const stats = calculateStats([item], [], [], [], OWNER)
+      expect(stats.clientDepositsOnUnsold).toBe(0) // 3800 < 4542 → no surplus
+      expect(stats.cashOnHand).toBe(0)
+    })
+
+    it('after selling, deposit stops counting separately, totalSales takes over', () => {
+      const item = makeItem({
+        name: 'Imagination',
+        base_cost: 4542,
+        status: 'sold',
+        investor: OWNER,
+        client_prepayment: 3800,
+        deposit_funded_purchase: false,
+      })
+      const sale = makeSale({
+        item_name: 'Imagination',
+        price: 6300,
+        cost: 4542,
+        profit: 1758,
+        investor: OWNER,
+        split_owner_bs: 1758,
+        split_investor_bs: 0,
+      })
+      const stats = calculateStats([item], [sale], [], [], OWNER)
+      expect(stats.clientDepositsOnUnsold).toBe(0) // sold → no longer unsold
+      expect(stats.cashOnHand).toBe(6300) // full sale price
+    })
+
+    it('businessValue includes deposit on unsold item', () => {
+      const item = makeItem({
+        name: 'Imagination',
+        base_cost: 4542,
+        status: 'stock',
+        investor: OWNER,
+        client_prepayment: 3800,
+        deposit_funded_purchase: false,
+      })
+      const stats = calculateStats([item], [], [], [], OWNER)
+      // Cash: 3800 (full deposit), Inventory: 4542
+      expect(stats.cashOnHand).toBe(3800)
+      expect(stats.activeStockValue).toBe(4542)
+      expect(stats.businessValue).toBe(3800 + 4542) // 8342
     })
   })
 })

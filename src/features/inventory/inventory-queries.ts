@@ -52,6 +52,7 @@ interface CreateItemInput {
   client_prepayment?: number
   client_name?: string | null
   expected_sell_price?: number
+  deposit_funded_purchase?: boolean
   status?: 'transit' | 'stock' | 'sold'
 }
 
@@ -80,6 +81,7 @@ export function useCreateItem() {
           client_prepayment: input.client_prepayment || 0,
           client_name: input.client_name || null,
           expected_sell_price: input.expected_sell_price || 0,
+          deposit_funded_purchase: input.deposit_funded_purchase ?? true,
           status: input.status || 'transit',
           price: 0,
           type: 'whole',
@@ -111,6 +113,7 @@ interface UpdateItemInput {
   client_prepayment?: number
   client_name?: string | null
   expected_sell_price?: number
+  deposit_funded_purchase?: boolean
 }
 
 export function useUpdateItem() {
@@ -134,6 +137,7 @@ export function useUpdateItem() {
           client_prepayment: input.client_prepayment || 0,
           client_name: input.client_name || null,
           expected_sell_price: input.expected_sell_price || 0,
+          deposit_funded_purchase: input.deposit_funded_purchase ?? true,
         })
         .eq('id', input.id)
         .select()

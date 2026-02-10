@@ -34,13 +34,15 @@ export interface DashboardStats {
   totalAdvancedByOwner: number
   totalInventoryPaidFromCash: number
   totalCapitalContributions: number
-  netPrepaymentSurplus: number
+  clientDepositsOnUnsold: number
   capitalBalances: InvestorCapitalBalance[]
   totalCapitalInvested: number
   fundedByPrepayments: number
   fundedByCash: number
   fundedExternally: number
   totalSoldCost: number
+  totalAssets: number
+  businessValue: number
 }
 
 export function getItemTotalCost(item: InventoryItem): number {
@@ -81,7 +83,7 @@ export function calculateStats(
   let totalPaidToInvestors = 0
   let totalAdvancedByOwner = 0
   let totalInventoryPaidFromCash = 0
-  let netPrepaymentSurplus = 0
+  let clientDepositsOnUnsold = 0
   let totalCapitalContributions = 0
   let totalCapitalInvested = 0
   let fundedByPrepayments = 0
@@ -118,10 +120,15 @@ export function calculateStats(
       totalInventoryPaidFromCash += item.paid_from_cash
     }
 
-    // Only the surplus (prepay exceeds item cost) is real extra cash in the box
+    // Client deposits on unsold items count as cash in the box
     if (item.status !== 'sold' && prepay > 0) {
-      const surplus = Math.max(0, prepay - totalItemCost)
-      netPrepaymentSurplus += surplus
+      if (item.deposit_funded_purchase === false) {
+        // Deposit came AFTER purchase — full amount is cash
+        clientDepositsOnUnsold += prepay
+      } else {
+        // Deposit funded the purchase — only surplus is cash
+        clientDepositsOnUnsold += Math.max(0, prepay - totalItemCost)
+      }
     }
 
     // Track how much capital was spent on items per investor
@@ -208,7 +215,7 @@ export function calculateStats(
   const cashOnHand =
     totalSales +
     totalCapitalContributions +
-    netPrepaymentSurplus -
+    clientDepositsOnUnsold -
     operationalExpenses -
     personalExpenses -
     totalPaidToInvestors -
@@ -266,6 +273,9 @@ export function calculateStats(
   const globalMarginPercent =
     totalSales > 0 ? (finalGlobalNetProfit / totalSales) * 100 : 0
 
+  const totalAssets = cashOnHand + activeStockValue
+  const businessValue = totalAssets
+
   return {
     totalSales,
     ownerNetProfit: finalOwnerNetProfit,
@@ -285,12 +295,14 @@ export function calculateStats(
     totalAdvancedByOwner,
     totalInventoryPaidFromCash,
     totalCapitalContributions,
-    netPrepaymentSurplus,
+    clientDepositsOnUnsold,
     capitalBalances,
     totalCapitalInvested,
     fundedByPrepayments,
     fundedByCash,
     fundedExternally,
     totalSoldCost,
+    totalAssets,
+    businessValue,
   }
 }

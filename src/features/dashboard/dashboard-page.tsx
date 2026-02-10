@@ -120,10 +120,10 @@ export default function DashboardPage({
                   <span className="text-emerald-600 font-medium">+{stats.totalCapitalContributions}</span>
                 </div>
               )}
-              {stats.netPrepaymentSurplus > 0 && (
+              {stats.clientDepositsOnUnsold > 0 && (
                 <div className="flex justify-between">
-                  <span>Excedente Prepagos:</span>
-                  <span className="text-emerald-600 font-medium">+{stats.netPrepaymentSurplus}</span>
+                  <span>Reservas Clientes:</span>
+                  <span className="text-emerald-600 font-medium">+{stats.clientDepositsOnUnsold}</span>
                 </div>
               )}
               <div className="flex justify-between">
@@ -141,10 +141,10 @@ export default function DashboardPage({
             </div>
           </Card>
 
-          {/* 3. Capital Total */}
+          {/* 3. Valor del Negocio */}
           <Card className="p-5 border-l-4 border-l-orange-500 relative">
             <div className="flex justify-between items-start mb-1">
-              <h3 className="font-bold text-sm text-gray-900">Capital Total</h3>
+              <h3 className="font-bold text-sm text-gray-900">Valor del Negocio</h3>
               <button
                 onClick={() => setShowInvestedBreakdown(true)}
                 className="text-gray-400 hover:text-orange-600 transition-colors"
@@ -153,32 +153,24 @@ export default function DashboardPage({
               </button>
             </div>
             <p className="text-2xl font-bold text-gray-900 mb-1">
-              {formatCurrency(stats.totalCapitalInvested + stats.globalNetProfit + stats.netPrepaymentSurplus)}
+              {formatCurrency(stats.businessValue)}
             </p>
-            <p className="text-xs text-gray-400 mb-2">Inversión + Ganancias</p>
+            <p className="text-xs text-gray-400 mb-2">Todo lo que tiene tu negocio</p>
             <div className="text-xs text-gray-500 space-y-1 pt-2 border-t border-gray-100">
               <div className="flex justify-between">
-                <span>Inversión:</span>
-                <span className="font-medium text-gray-700">{formatCurrency(stats.totalCapitalInvested)}</span>
+                <span>Efectivo en Caja:</span>
+                <span className="font-medium text-blue-600">{formatCurrency(stats.cashOnHand)}</span>
               </div>
-              <div className="flex justify-between">
-                <span>Ganancia:</span>
-                <span className={`font-medium ${stats.globalNetProfit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
-                  {stats.globalNetProfit >= 0 ? '+' : ''}{formatCurrency(stats.globalNetProfit)}
-                </span>
-              </div>
-              {stats.netPrepaymentSurplus > 0 && (
-                <div className="flex justify-between">
-                  <span>Excedente Prepagos:</span>
-                  <span className="font-medium text-amber-600">+{formatCurrency(stats.netPrepaymentSurplus)}</span>
-                </div>
-              )}
               {stats.activeStockValue > 0 && (
-                <div className="flex justify-between pt-1 border-t border-gray-50">
-                  <span>Activo (stock/tránsito):</span>
-                  <span className="font-bold text-orange-600">{formatCurrency(stats.activeStockValue)}</span>
+                <div className="flex justify-between">
+                  <span>Inventario Activo:</span>
+                  <span className="font-medium text-orange-600">{formatCurrency(stats.activeStockValue)}</span>
                 </div>
               )}
+              <div className="flex justify-between pt-1 border-t border-gray-50">
+                <span>Total Activos:</span>
+                <span className="font-bold text-gray-700">{formatCurrency(stats.totalAssets)}</span>
+              </div>
             </div>
           </Card>
 
@@ -470,10 +462,10 @@ export default function DashboardPage({
                   <span className="text-emerald-600 font-medium">+{formatCurrency(stats.totalCapitalContributions)}</span>
                 </div>
               )}
-              {stats.netPrepaymentSurplus > 0 && (
+              {stats.clientDepositsOnUnsold > 0 && (
                 <div className="flex justify-between text-xs">
-                  <span className="text-gray-500">Excedente Prepagos</span>
-                  <span className="text-emerald-600 font-medium">+{formatCurrency(stats.netPrepaymentSurplus)}</span>
+                  <span className="text-gray-500">Reservas Clientes</span>
+                  <span className="text-emerald-600 font-medium">+{formatCurrency(stats.clientDepositsOnUnsold)}</span>
                 </div>
               )}
               {stats.operationalExpenses > 0 && (
@@ -579,11 +571,11 @@ export default function DashboardPage({
         </DialogContent>
       </Dialog>
 
-      {/* Investment Breakdown Dialog */}
+      {/* Valor del Negocio Breakdown Dialog */}
       <Dialog open={showInvestedBreakdown} onOpenChange={setShowInvestedBreakdown}>
         <DialogContent className="max-w-sm">
           <DialogHeader className="flex flex-row justify-between items-center">
-            <DialogTitle className="text-gray-800">Desglose de Capital</DialogTitle>
+            <DialogTitle className="text-gray-800">Valor del Negocio</DialogTitle>
             <button
               onClick={() => setShowInvestedBreakdown(false)}
               className="text-gray-400 hover:text-black"
@@ -595,65 +587,63 @@ export default function DashboardPage({
             {/* Big number */}
             <div className="text-center pb-4 border-b border-gray-100">
               <p className="text-xs text-gray-500 uppercase font-bold mb-1">
-                CAPITAL TOTAL INVERTIDO
+                VALOR DEL NEGOCIO
               </p>
               <p className="text-3xl font-bold text-gray-900">
-                {formatCurrency(stats.totalCapitalInvested)}
+                {formatCurrency(stats.businessValue)}
               </p>
-              <p className="text-[10px] text-gray-400 mt-1">En todos los productos (incluye vendidos)</p>
+              <p className="text-[10px] text-gray-400 mt-1">Efectivo + Inventario = Todo lo que tiene tu negocio</p>
             </div>
 
-            {/* How it was funded */}
+            {/* Assets */}
             <div className="space-y-1.5">
-              <p className="text-[10px] text-gray-500 uppercase font-bold mb-1">De dónde salió el dinero</p>
-              {stats.fundedByPrepayments > 0 && (
+              <p className="text-[10px] text-gray-500 uppercase font-bold mb-1">Activos (lo que tienes)</p>
+              <div className="flex justify-between text-xs">
+                <span className="text-gray-500">Efectivo en Caja</span>
+                <span className="text-blue-600 font-medium">{formatCurrency(stats.cashOnHand)}</span>
+              </div>
+              {stats.activeStockValue > 0 && (
                 <div className="flex justify-between text-xs">
-                  <span className="text-gray-500">Pagado por Clientes (prepagos)</span>
-                  <span className="text-amber-600 font-medium">{formatCurrency(stats.fundedByPrepayments)}</span>
+                  <span className="text-gray-500">Inventario (stock + tránsito)</span>
+                  <span className="text-orange-600 font-medium">{formatCurrency(stats.activeStockValue)}</span>
                 </div>
               )}
-              {stats.fundedByCash > 0 && (
-                <div className="flex justify-between text-xs">
-                  <span className="text-gray-500">Desde Caja del Negocio</span>
-                  <span className="text-blue-600 font-medium">{formatCurrency(stats.fundedByCash)}</span>
-                </div>
-              )}
-              {stats.fundedExternally > 0 && (
-                <div className="flex justify-between text-xs">
-                  <span className="text-gray-500">Capital Nuevo (externo)</span>
-                  <span className="text-gray-700 font-medium">{formatCurrency(stats.fundedExternally)}</span>
-                </div>
-              )}
+              <div className="flex justify-between text-xs pt-1.5 border-t border-gray-100">
+                <span className="font-bold text-gray-700">Total Activos</span>
+                <span className="font-bold text-gray-700">{formatCurrency(stats.totalAssets)}</span>
+              </div>
             </div>
 
-            {/* Status breakdown */}
-            <div className="space-y-2 pt-3 border-t border-gray-100">
-              <p className="text-[10px] text-gray-500 uppercase font-bold mb-1">Estado del capital</p>
-              <div className="bg-orange-50 rounded-lg p-3 border border-orange-100">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="text-xs font-bold text-orange-800">Activo (stock + tránsito)</p>
-                  </div>
-                  <span className="text-lg font-bold text-orange-600">
-                    {formatCurrency(stats.activeStockValue)}
-                  </span>
+            {/* Result */}
+            <div className="bg-orange-50 rounded-lg p-4 border border-orange-100">
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="text-xs font-bold text-orange-800">Valor del Negocio</p>
+                  <p className="text-[10px] text-orange-600">Efectivo + Inventario</p>
                 </div>
-                <div className="flex justify-between text-[10px] text-orange-600 mt-1">
-                  <span>Tuyo: {formatCurrency(stats.ownerInvestedActive)}</span>
-                  <span>Terceros: {formatCurrency(stats.othersInvestedActive)}</span>
-                </div>
+                <span className="text-xl font-bold text-orange-600">
+                  {formatCurrency(stats.businessValue)}
+                </span>
               </div>
-              {stats.totalSoldCost > 0 && (
-                <div className="bg-emerald-50 rounded-lg p-3 border border-emerald-100">
-                  <div className="flex justify-between items-center">
-                    <p className="text-xs font-bold text-emerald-800">Recuperado (vendido)</p>
-                    <span className="text-lg font-bold text-emerald-600">
-                      {formatCurrency(stats.totalSoldCost)}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-emerald-600 mt-0.5">
-                    + {formatCurrency(stats.totalSales - stats.totalSoldCost)} ganancia generada
-                  </p>
+            </div>
+
+            {/* Historical context */}
+            <div className="space-y-1.5 pt-3 border-t border-gray-100">
+              <p className="text-[10px] text-gray-500 uppercase font-bold mb-1">Cómo se construyó</p>
+              <div className="flex justify-between text-xs">
+                <span className="text-gray-500">Capital Invertido (nuevo)</span>
+                <span className="text-gray-700 font-medium">{formatCurrency(stats.totalCapitalInvested)}</span>
+              </div>
+              <div className="flex justify-between text-xs">
+                <span className="text-gray-500">Ganancia Generada</span>
+                <span className={`font-medium ${stats.globalNetProfit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                  {stats.globalNetProfit >= 0 ? '+' : ''}{formatCurrency(stats.globalNetProfit)}
+                </span>
+              </div>
+              {stats.clientDepositsOnUnsold > 0 && (
+                <div className="flex justify-between text-xs">
+                  <span className="text-gray-500">Reservas de Clientes</span>
+                  <span className="text-amber-600 font-medium">+{formatCurrency(stats.clientDepositsOnUnsold)}</span>
                 </div>
               )}
             </div>

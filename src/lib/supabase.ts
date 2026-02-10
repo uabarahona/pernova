@@ -58,6 +58,7 @@ export interface InventoryRow {
   client_prepayment: number
   client_name: string | null
   expected_sell_price: number
+  deposit_funded_purchase: boolean
   created_at: string
   updated_at: string
 }

@@ -92,16 +92,32 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
   const ownerName = user?.email?.split('@')[0] ?? 'Yo'
 
   const [form, setForm] = useState<ItemFormState>(getInitialState(editItem))
+  const [showNewInvestor, setShowNewInvestor] = useState(false)
   const createItem = useCreateItem()
   const updateItem = useUpdateItem()
-  const { stats } = useStats()
+  const { stats, inventory } = useStats()
 
   const isEditing = !!editItem
+
+  // Build unique list of known investors from inventory
+  const knownInvestors: string[] = Array.from(
+    new Set(inventory.map((i) => i.investor).filter(Boolean))
+  ).sort((a, b) => (a === ownerName ? -1 : b === ownerName ? 1 : a.localeCompare(b)))
 
   // Get investor's available capital
   const investorCapital = stats.capitalBalances.find(
     (c) => c.name === form.investor
   )?.available ?? 0
+
+  // Compute available cash based on selected investor
+  const availableCash = form.investor === ownerName
+    ? stats.ownerCash
+    : (stats.investorsCashList.find((i) => i.name === form.investor)?.totalOwed ?? 0)
+
+  // Calculate the gap: cost minus prepayment (if client)
+  const baseCost = Number(form.baseCost) || 0
+  const prepay = form.hasClient ? (Number(form.clientPrepayment) || 0) : 0
+  const gap = Math.max(0, baseCost - prepay)
 
   useEffect(() => {
     if (open) {
@@ -111,16 +127,23 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
         initial.investor = ownerName
       }
       setForm(initial)
+      setShowNewInvestor(false)
     }
   }, [open, editItem, ownerName])
 
   const handleSave = async () => {
+    // paid_from_cash = only existing business cash used to buy the item.
+    // Client prepayment is a separate source — it covers part of the cost directly.
+    // If prepay >= cost, no cash is needed from any source.
+    const costGap = Math.max(0, Number(form.baseCost) - (form.hasClient ? Number(form.clientPrepayment) || 0 : 0))
     const paidFromCash =
-      form.fundingSource === 'cash'
-        ? Number(form.baseCost)
-        : form.fundingSource === 'mixed'
-          ? Number(form.paidFromCash)
-          : 0
+      costGap === 0
+        ? 0
+        : form.fundingSource === 'cash'
+          ? costGap
+          : form.fundingSource === 'mixed'
+            ? Number(form.paidFromCash)
+            : 0
 
     const splitOwner = form.investor === ownerName ? 100 : Number(form.splitOwner)
     const splitInvestor = form.investor === ownerName ? 0 : Number(form.splitInvestor)
@@ -203,78 +226,122 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
           <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
             <div className="flex justify-between items-center mb-2">
               <span className="text-xs font-bold text-blue-800 flex items-center">
-                <Coins size={12} className="mr-1" /> ¿Origen del Dinero?
+                <Coins size={12} className="mr-1" /> {gap > 0 ? `¿De dónde salen los Bs ${Math.round(gap)}?` : '¿Origen del Dinero?'}
               </span>
               <span className="text-[10px] text-blue-600">
-                Disp: Bs {Math.round(stats.ownerCash)}
+                Disp: Bs {Math.round(availableCash)}
               </span>
             </div>
-            <div className="flex space-x-2 text-xs mb-2">
-              {(['pocket', 'cash', 'mixed'] as const).map((src) => (
-                <button
-                  key={src}
-                  onClick={() => setForm({ ...form, fundingSource: src })}
-                  className={`flex-1 py-1.5 rounded border ${
-                    form.fundingSource === src
-                      ? 'bg-white border-blue-500 text-blue-700 shadow-sm font-bold'
-                      : 'border-transparent text-gray-500 hover:bg-blue-100'
-                  }`}
-                >
-                  {src === 'pocket'
-                    ? 'Bolsillo (Nuevo)'
-                    : src === 'cash'
-                      ? 'Caja (Reinv.)'
-                      : 'Mixto'}
-                </button>
-              ))}
-            </div>
-            {form.fundingSource === 'mixed' && (
-              <div>
-                <label className="block text-[10px] font-bold text-blue-800 mb-1">
-                  Monto sacado de Caja
-                </label>
-                <Input
-                  type="number"
-                  className="border-blue-200 text-xs"
-                  placeholder="Cuánto pusiste de la caja?"
-                  value={form.paidFromCash}
-                  onChange={(e) => setForm({ ...form, paidFromCash: e.target.value })}
-                />
-              </div>
+            {prepay > 0 && prepay < baseCost && (
+              <p className="text-[10px] text-blue-700 mb-2">
+                El cliente prepagó Bs {prepay} de Bs {baseCost}. Faltan <span className="font-bold">Bs {gap}</span>.
+              </p>
+            )}
+            {prepay >= baseCost && baseCost > 0 ? (
+              <p className="text-[10px] text-emerald-700 font-medium">
+                ✓ El prepago del cliente cubre el costo completo
+              </p>
+            ) : (
+              <>
+                <div className="flex space-x-2 text-xs mb-2">
+                  {(['pocket', 'cash', 'mixed'] as const).map((src) => (
+                    <button
+                      key={src}
+                      onClick={() => setForm({ ...form, fundingSource: src, paidFromCash: src === 'cash' ? String(gap) : '0' })}
+                      className={`flex-1 py-1.5 rounded border ${
+                        form.fundingSource === src
+                          ? 'bg-white border-blue-500 text-blue-700 shadow-sm font-bold'
+                          : 'border-transparent text-gray-500 hover:bg-blue-100'
+                      }`}
+                    >
+                      {src === 'pocket'
+                        ? 'Bolsillo (Nuevo)'
+                        : src === 'cash'
+                          ? 'Caja (Reinv.)'
+                          : 'Mixto'}
+                    </button>
+                  ))}
+                </div>
+                {form.fundingSource === 'cash' && gap > availableCash && availableCash >= 0 && (
+                  <p className="text-[10px] text-orange-600">
+                    ⚠ Solo hay Bs {Math.round(availableCash)} disponibles en caja. Faltan Bs {Math.round(gap - availableCash)}.
+                  </p>
+                )}
+                {form.fundingSource === 'mixed' && (
+                  <div>
+                    <label className="block text-[10px] font-bold text-blue-800 mb-1">
+                      Monto sacado de Caja (máx Bs {Math.round(availableCash)})
+                    </label>
+                    <Input
+                      type="number"
+                      className="border-blue-200 text-xs"
+                      placeholder="Cuánto pusiste de la caja?"
+                      value={form.paidFromCash}
+                      onChange={(e) => setForm({ ...form, paidFromCash: e.target.value })}
+                    />
+                    {Number(form.paidFromCash) > 0 && gap > 0 && (
+                      <p className="text-[10px] text-blue-600 mt-1">
+                        Caja: Bs {form.paidFromCash} + Bolsillo: Bs {Math.max(0, gap - Number(form.paidFromCash))}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </div>
 
           {/* Investor */}
           <div className="bg-purple-50 p-3 rounded-lg border border-purple-100">
-            <div className="flex justify-between items-center mb-2">
-              <label className="text-xs font-bold text-purple-800">
-                Inversionista (Dueño del Item)
-              </label>
-              <select
-                className="text-xs border border-purple-200 rounded p-1"
-                value={form.investor === ownerName ? ownerName : 'Otro'}
-                onChange={(e) => {
-                  const val = e.target.value
+            <label className="text-xs font-bold text-purple-800 mb-2 block">
+              Inversionista (Dueño del Item)
+            </label>
+            <select
+              className="w-full text-sm border border-purple-200 rounded p-2 bg-white mb-2"
+              value={showNewInvestor ? '__new__' : form.investor}
+              onChange={(e) => {
+                const val = e.target.value
+                if (val === '__new__') {
+                  setShowNewInvestor(true)
                   setForm({
                     ...form,
-                    investor: val === ownerName ? ownerName : '',
+                    investor: '',
+                    splitOwner: '70',
+                    splitInvestor: '30',
+                  })
+                } else {
+                  setShowNewInvestor(false)
+                  setForm({
+                    ...form,
+                    investor: val,
                     splitOwner: val === ownerName ? '100' : '70',
                     splitInvestor: val === ownerName ? '0' : '30',
                   })
-                }}
-              >
+                }
+              }}
+            >
+              {knownInvestors.map((name) => (
+                <option key={name} value={name}>
+                  {name === ownerName ? `Yo (${ownerName})` : name}
+                </option>
+              ))}
+              {!knownInvestors.includes(ownerName) && (
                 <option value={ownerName}>Yo ({ownerName})</option>
-                <option value="Otro">Otro Inversor</option>
-              </select>
-            </div>
-            {form.investor !== ownerName && (
+              )}
+              <option value="__new__">+ Nuevo Inversor</option>
+            </select>
+            {(showNewInvestor || (form.investor !== ownerName && !knownInvestors.includes(form.investor) && form.investor !== '')) && (
               <div className="space-y-2">
                 <Input
                   className="border-purple-200"
-                  placeholder="Nombre Inversionista"
+                  placeholder="Nombre del nuevo inversionista"
                   value={form.investor}
+                  autoFocus
                   onChange={(e) => setForm({ ...form, investor: e.target.value })}
                 />
+              </div>
+            )}
+            {form.investor !== ownerName && form.investor !== '' && (
+              <div className="mt-2 space-y-2">
                 <div className="flex items-center space-x-2">
                   <div className="flex-1">
                     <label className="text-[10px] text-purple-600">Mi Comisión %</label>
@@ -303,9 +370,9 @@ export function AddEditItemModal({ open, onOpenChange, editItem }: AddEditItemMo
                   </span>
                   <span className="font-bold text-purple-900">Bs {Math.round(investorCapital)}</span>
                 </div>
-                {Number(form.baseCost) > investorCapital && Number(form.baseCost) > 0 && (
+                {baseCost > investorCapital && baseCost > 0 && (
                   <p className="text-[10px] text-orange-600 mt-1">
-                    ⚠ El costo excede el capital disponible por Bs {Math.round(Number(form.baseCost) - investorCapital)}
+                    ⚠ El costo excede el capital disponible por Bs {Math.round(baseCost - investorCapital)}
                   </p>
                 )}
               </div>

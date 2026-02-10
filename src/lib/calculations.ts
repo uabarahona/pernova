@@ -34,8 +34,13 @@ export interface DashboardStats {
   totalAdvancedByOwner: number
   totalInventoryPaidFromCash: number
   totalCapitalContributions: number
-  totalClientPrepayments: number
+  netPrepaymentSurplus: number
   capitalBalances: InvestorCapitalBalance[]
+  totalCapitalInvested: number
+  fundedByPrepayments: number
+  fundedByCash: number
+  fundedExternally: number
+  totalSoldCost: number
 }
 
 export function getItemTotalCost(item: InventoryItem): number {
@@ -76,8 +81,13 @@ export function calculateStats(
   let totalPaidToInvestors = 0
   let totalAdvancedByOwner = 0
   let totalInventoryPaidFromCash = 0
-  let totalClientPrepayments = 0
+  let netPrepaymentSurplus = 0
   let totalCapitalContributions = 0
+  let totalCapitalInvested = 0
+  let fundedByPrepayments = 0
+  let fundedByCash = 0
+  let fundedExternally = 0
+  let totalSoldCost = 0
 
   const investorsMap: Record<string, { capital: number; profit: number; paid: number }> = {}
   // Cash-only investor tracking: only sold items' cost + profit (what's actually in the cash)
@@ -98,21 +108,39 @@ export function calculateStats(
     const totalItemCost = item.base_cost + extraCosts.reduce((sum, c) => sum + c.amount, 0)
     const percentRemaining = item.capacity > 0 ? item.remaining / item.capacity : 0
 
+    // paid_from_cash and client_prepayment are INDEPENDENT sources:
+    // - paid_from_cash = existing business cash used to buy the item
+    // - client_prepayment = money from the client that goes directly toward the item cost
+    // They don't offset each other.
+    const prepay = item.client_prepayment || 0
+
     if (item.paid_from_cash) {
       totalInventoryPaidFromCash += item.paid_from_cash
     }
 
+    // Only the surplus (prepay exceeds item cost) is real extra cash in the box
+    if (item.status !== 'sold' && prepay > 0) {
+      const surplus = Math.max(0, prepay - totalItemCost)
+      netPrepaymentSurplus += surplus
+    }
+
     // Track how much capital was spent on items per investor
-    // If paid_from_cash > 0 and investor has capital, that means capital was used
     if (item.paid_from_cash > 0) {
       if (!capitalMap[item.investor]) capitalMap[item.investor] = { contributed: 0, spentOnItems: 0 }
       capitalMap[item.investor].spentOnItems += item.paid_from_cash
     }
 
-    // Client prepayments on unsold items count as cash inflow
-    if (item.status !== 'sold' && item.client_prepayment > 0) {
-      totalClientPrepayments += item.client_prepayment
+    // Total NEW capital injected (excludes recycled cash — that's not new money)
+    totalCapitalInvested += totalItemCost - item.paid_from_cash
+    fundedByPrepayments += Math.min(prepay, totalItemCost) // prepay covers up to the cost
+    fundedByCash += item.paid_from_cash
+    // External = cost not covered by prepay or cash (owner/investor brought new money)
+    fundedExternally += Math.max(0, totalItemCost - Math.min(prepay, totalItemCost) - item.paid_from_cash)
+    if (item.status === 'sold') {
+      totalSoldCost += totalItemCost
     }
+
+    // Client prepayments on unsold items — already handled above
 
     extraCosts.forEach((cost) => {
       if (cost.paid_by === ownerName) totalAdvancedByOwner += cost.amount
@@ -176,11 +204,11 @@ export function calculateStats(
     if (exp.category === 'personal') personalExpenses += exp.amount
   })
 
-  // cashOnHand now includes capital contributions and client prepayments as inflows
+  // cashOnHand: total physical cash available
   const cashOnHand =
     totalSales +
     totalCapitalContributions +
-    totalClientPrepayments -
+    netPrepaymentSurplus -
     operationalExpenses -
     personalExpenses -
     totalPaidToInvestors -
@@ -257,7 +285,12 @@ export function calculateStats(
     totalAdvancedByOwner,
     totalInventoryPaidFromCash,
     totalCapitalContributions,
-    totalClientPrepayments,
+    netPrepaymentSurplus,
     capitalBalances,
+    totalCapitalInvested,
+    fundedByPrepayments,
+    fundedByCash,
+    fundedExternally,
+    totalSoldCost,
   }
 }

@@ -1,4 +1,4 @@
-import type { InventoryItem, SaleRow, ExpenseRow, InvestorPaymentRow } from './supabase'
+import type { InventoryItem, SaleRow, ExpenseRow, InvestorPaymentRow, CapitalContributionRow } from './supabase'
 
 export interface InvestorAccount {
   name: string
@@ -6,6 +6,13 @@ export interface InvestorAccount {
   profit: number
   paid: number
   totalOwed: number
+}
+
+export interface InvestorCapitalBalance {
+  name: string
+  contributed: number
+  spentOnItems: number
+  available: number
 }
 
 export interface DashboardStats {
@@ -19,11 +26,16 @@ export interface DashboardStats {
   ownerInvestedActive: number
   othersInvestedActive: number
   investorsList: InvestorAccount[]
+  investorsCashList: InvestorAccount[]
   totalDebt: number
+  cashDebt: number
   cashOnHand: number
   ownerCash: number
   totalAdvancedByOwner: number
   totalInventoryPaidFromCash: number
+  totalCapitalContributions: number
+  totalClientPrepayments: number
+  capitalBalances: InvestorCapitalBalance[]
 }
 
 export function getItemTotalCost(item: InventoryItem): number {
@@ -50,7 +62,8 @@ export function calculateStats(
   sales: SaleRow[],
   expenses: ExpenseRow[],
   payments: InvestorPaymentRow[],
-  ownerName: string = 'Yo'
+  ownerName: string = 'Yo',
+  capitalContributions: CapitalContributionRow[] = []
 ): DashboardStats {
   let ownerNetProfit = 0
   let globalNetProfit = 0
@@ -63,8 +76,21 @@ export function calculateStats(
   let totalPaidToInvestors = 0
   let totalAdvancedByOwner = 0
   let totalInventoryPaidFromCash = 0
+  let totalClientPrepayments = 0
+  let totalCapitalContributions = 0
 
   const investorsMap: Record<string, { capital: number; profit: number; paid: number }> = {}
+  // Cash-only investor tracking: only sold items' cost + profit (what's actually in the cash)
+  const investorsCashMap: Record<string, { capital: number; profit: number; paid: number }> = {}
+  // Capital tracking: contributed vs spent per investor
+  const capitalMap: Record<string, { contributed: number; spentOnItems: number }> = {}
+
+  // 0. Capital Contributions (money IN)
+  capitalContributions.forEach((c) => {
+    totalCapitalContributions += c.amount
+    if (!capitalMap[c.investor]) capitalMap[c.investor] = { contributed: 0, spentOnItems: 0 }
+    capitalMap[c.investor].contributed += c.amount
+  })
 
   // 1. Stock (Active Investment)
   inventory.forEach((item) => {
@@ -74,6 +100,18 @@ export function calculateStats(
 
     if (item.paid_from_cash) {
       totalInventoryPaidFromCash += item.paid_from_cash
+    }
+
+    // Track how much capital was spent on items per investor
+    // If paid_from_cash > 0 and investor has capital, that means capital was used
+    if (item.paid_from_cash > 0) {
+      if (!capitalMap[item.investor]) capitalMap[item.investor] = { contributed: 0, spentOnItems: 0 }
+      capitalMap[item.investor].spentOnItems += item.paid_from_cash
+    }
+
+    // Client prepayments on unsold items count as cash inflow
+    if (item.status !== 'sold' && item.client_prepayment > 0) {
+      totalClientPrepayments += item.client_prepayment
     }
 
     extraCosts.forEach((cost) => {
@@ -109,6 +147,12 @@ export function calculateStats(
         investorsMap[sale.investor] = { capital: 0, profit: 0, paid: 0 }
       investorsMap[sale.investor].profit += sale.split_investor_bs
       investorsMap[sale.investor].capital += sale.cost
+
+      // Cash map: sold items = money actually in the cash box
+      if (!investorsCashMap[sale.investor])
+        investorsCashMap[sale.investor] = { capital: 0, profit: 0, paid: 0 }
+      investorsCashMap[sale.investor].profit += sale.split_investor_bs
+      investorsCashMap[sale.investor].capital += sale.cost
     }
   })
 
@@ -119,6 +163,11 @@ export function calculateStats(
       if (!investorsMap[pay.investor])
         investorsMap[pay.investor] = { capital: 0, profit: 0, paid: 0 }
       investorsMap[pay.investor].paid += pay.amount
+
+      // Also track in cash map
+      if (!investorsCashMap[pay.investor])
+        investorsCashMap[pay.investor] = { capital: 0, profit: 0, paid: 0 }
+      investorsCashMap[pay.investor].paid += pay.amount
     }
   })
 
@@ -127,14 +176,34 @@ export function calculateStats(
     if (exp.category === 'personal') personalExpenses += exp.amount
   })
 
+  // cashOnHand now includes capital contributions and client prepayments as inflows
   const cashOnHand =
-    totalSales -
+    totalSales +
+    totalCapitalContributions +
+    totalClientPrepayments -
     operationalExpenses -
     personalExpenses -
     totalPaidToInvestors -
     totalAdvancedByOwner -
     totalInventoryPaidFromCash
 
+  // Add unspent capital contributions to investor debt
+  // If an investor contributed money but it hasn't been spent on items yet,
+  // that money is in the cash box and belongs to the investor.
+  Object.keys(capitalMap).forEach((name) => {
+    if (name === ownerName) return
+    const unspent = Math.max(0, capitalMap[name].contributed - capitalMap[name].spentOnItems)
+    if (unspent > 0) {
+      if (!investorsMap[name]) investorsMap[name] = { capital: 0, profit: 0, paid: 0 }
+      investorsMap[name].capital += unspent
+
+      // Unspent capital IS in the cash box
+      if (!investorsCashMap[name]) investorsCashMap[name] = { capital: 0, profit: 0, paid: 0 }
+      investorsCashMap[name].capital += unspent
+    }
+  })
+
+  // Total debt = everything owed (including unsold inventory value)
   let totalDebt = 0
   const investorsList = Object.keys(investorsMap).map((name) => {
     const data = investorsMap[name]
@@ -143,7 +212,27 @@ export function calculateStats(
     return { name, totalOwed: owed, ...data }
   })
 
-  const ownerCash = cashOnHand - totalDebt
+  // Cash debt = only what's owed from actual cash (sold items + unspent capital - payments)
+  let cashDebt = 0
+  const investorsCashList = Object.keys(investorsCashMap).map((name) => {
+    const data = investorsCashMap[name]
+    const owed = data.capital + data.profit - data.paid
+    cashDebt += Math.max(0, owed)
+    return { name, totalOwed: Math.max(0, owed), ...data }
+  }).filter((inv) => inv.totalOwed > 0 || inv.capital > 0 || inv.profit > 0)
+
+  // Build capital balances for the "Dinero Disponible" breakdown
+  const capitalBalances: InvestorCapitalBalance[] = Object.keys(capitalMap).map((name) => {
+    const data = capitalMap[name]
+    return {
+      name,
+      contributed: data.contributed,
+      spentOnItems: data.spentOnItems,
+      available: Math.max(0, data.contributed - data.spentOnItems),
+    }
+  })
+
+  const ownerCash = cashOnHand - cashDebt
   const finalOwnerNetProfit = ownerNetProfit - operationalExpenses
   const finalGlobalNetProfit = globalNetProfit - operationalExpenses
   const globalMarginPercent =
@@ -160,10 +249,15 @@ export function calculateStats(
     ownerInvestedActive,
     othersInvestedActive,
     investorsList,
+    investorsCashList,
     totalDebt,
+    cashDebt,
     cashOnHand,
     ownerCash,
     totalAdvancedByOwner,
     totalInventoryPaidFromCash,
+    totalCapitalContributions,
+    totalClientPrepayments,
+    capitalBalances,
   }
 }

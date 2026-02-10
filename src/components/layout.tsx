@@ -5,6 +5,7 @@ import {
   History,
   Wallet,
   Plus,
+  Landmark,
   LogOut,
   Menu,
   X,
@@ -38,9 +39,10 @@ function getPageTitle(pathname: string): string {
 
 interface LayoutProps {
   onAddItem: () => void
+  onAddCapital: () => void
 }
 
-export default function Layout({ onAddItem }: LayoutProps) {
+export default function Layout({ onAddItem, onAddCapital }: LayoutProps) {
   const location = useLocation()
   const { signOut } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -152,6 +154,10 @@ export default function Layout({ onAddItem }: LayoutProps) {
             <h1 className="text-lg font-bold">{getPageTitle(location.pathname)}</h1>
           </div>
           <div className="flex items-center space-x-3">
+            <Button size="sm" variant="ghost" onClick={onAddCapital}>
+              <Landmark size={16} />
+              Capital
+            </Button>
             <Button size="sm" variant="secondary" onClick={onAddItem}>
               <Plus size={16} />
               Inversión

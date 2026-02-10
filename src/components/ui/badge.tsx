@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 
-type BadgeColor = 'gray' | 'green' | 'blue' | 'purple' | 'orange' | 'red' | 'black'
+type BadgeColor = 'gray' | 'green' | 'blue' | 'purple' | 'orange' | 'red' | 'black' | 'yellow'
 
 interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   color?: BadgeColor
@@ -15,6 +15,7 @@ const colorMap: Record<BadgeColor, string> = {
   orange: 'bg-orange-50 text-orange-700 border-orange-100',
   red: 'bg-red-50 text-red-700 border-red-100',
   black: 'bg-gray-900 text-white border-gray-900',
+  yellow: 'bg-yellow-50 text-yellow-700 border-yellow-100'
 }
 
 function Badge({ className, color = 'gray', ...props }: BadgeProps) {

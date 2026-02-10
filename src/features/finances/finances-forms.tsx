@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
-import { Truck, Wallet } from 'lucide-react'
+import { Truck, Wallet, Landmark } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
-import { useCreateExpense, useCreatePayment } from './finances-queries'
+import { useCreateExpense, useCreatePayment, useCreateCapitalContribution } from './finances-queries'
+import { useAuth } from '@/features/auth/use-auth'
+import { useStats } from '@/features/dashboard/use-stats'
 import { todayISO } from '@/lib/utils'
 import type { InvestorAccount } from '@/lib/calculations'
 
@@ -197,6 +199,158 @@ export function PaymentModal({ open, onOpenChange, investor }: PaymentModalProps
           </Button>
           <Button size="sm" onClick={handleConfirm} disabled={createPayment.isPending}>
             {createPayment.isPending ? 'Registrando...' : 'Confirmar Pago'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// --- Capital Contribution Modal ---
+
+interface CapitalModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+export function CapitalModal({ open, onOpenChange }: CapitalModalProps) {
+  const { user } = useAuth()
+  const ownerName = user?.email?.split('@')[0] ?? 'Yo'
+  const { stats } = useStats()
+
+  const [investorType, setInvestorType] = useState<'self' | 'other'>('self')
+  const [investorName, setInvestorName] = useState('')
+  const [amount, setAmount] = useState('')
+  const [note, setNote] = useState('')
+
+  const createContribution = useCreateCapitalContribution()
+
+  // Collect known investor names from existing capital balances and investor accounts
+  const knownInvestors = Array.from(
+    new Set([
+      ...stats.investorsList.map((i) => i.name),
+      ...stats.capitalBalances.map((c) => c.name),
+    ])
+  ).filter((name) => name !== ownerName)
+
+  useEffect(() => {
+    if (open) {
+      setInvestorType('self')
+      setInvestorName('')
+      setAmount('')
+      setNote('')
+    }
+  }, [open])
+
+  const handleSave = async () => {
+    if (!amount) return
+    const investor = investorType === 'self' ? ownerName : investorName
+    if (!investor) return
+
+    await createContribution.mutateAsync({
+      investor,
+      amount: Number(amount),
+      date: todayISO(),
+      note: note || null,
+    })
+    onOpenChange(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center">
+            <Landmark size={18} className="mr-2" /> Agregar Capital
+          </DialogTitle>
+          <p className="text-xs text-gray-500 mt-1">
+            Registrar dinero entrante para invertir
+          </p>
+        </DialogHeader>
+        <div className="p-5 space-y-4">
+          {/* Who is contributing */}
+          <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-100">
+            <label className="text-xs font-bold text-emerald-800 mb-2 block">
+              ¿Quién aporta el capital?
+            </label>
+            <div className="flex space-x-2 text-xs mb-2">
+              <button
+                onClick={() => setInvestorType('self')}
+                className={`flex-1 py-1.5 rounded border ${
+                  investorType === 'self'
+                    ? 'bg-white border-emerald-500 text-emerald-700 shadow-sm font-bold'
+                    : 'border-transparent text-gray-500 hover:bg-emerald-100'
+                }`}
+              >
+                Yo ({ownerName})
+              </button>
+              <button
+                onClick={() => setInvestorType('other')}
+                className={`flex-1 py-1.5 rounded border ${
+                  investorType === 'other'
+                    ? 'bg-white border-emerald-500 text-emerald-700 shadow-sm font-bold'
+                    : 'border-transparent text-gray-500 hover:bg-emerald-100'
+                }`}
+              >
+                Otro Inversor
+              </button>
+            </div>
+            {investorType === 'other' && (
+              <div>
+                {knownInvestors.length > 0 && (
+                  <select
+                    className="w-full text-xs border border-emerald-200 rounded p-1.5 mb-2 bg-white"
+                    value={investorName}
+                    onChange={(e) => setInvestorName(e.target.value)}
+                  >
+                    <option value="">Seleccionar inversor...</option>
+                    {knownInvestors.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                    <option value="__new">+ Nuevo inversor</option>
+                  </select>
+                )}
+                {(knownInvestors.length === 0 || investorName === '__new') && (
+                  <Input
+                    className="border-emerald-200 text-xs"
+                    placeholder="Nombre del inversor"
+                    value={investorName === '__new' ? '' : investorName}
+                    onChange={(e) => setInvestorName(e.target.value)}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <Label>Monto (Bs)</Label>
+            <Input
+              type="number"
+              autoFocus
+              className="border-2 border-emerald-200 text-lg font-bold"
+              placeholder="0.00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <Label>Nota (Opcional)</Label>
+            <Input
+              placeholder="Ej. Capital inicial, reinversión..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button size="sm" variant="secondary" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+          <Button size="sm" onClick={handleSave} disabled={createContribution.isPending}>
+            {createContribution.isPending ? 'Guardando...' : 'Registrar Capital'}
           </Button>
         </DialogFooter>
       </DialogContent>

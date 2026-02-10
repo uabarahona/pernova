@@ -12,7 +12,7 @@ import SalesPage from '@/features/sales/sales-page'
 import FinancesPage from '@/features/finances/finances-page'
 import { AddEditItemModal, ProductCostsModal, AdjustStockModal } from '@/features/inventory/inventory-forms'
 import SaleModal from '@/features/sales/sale-modal'
-import { ExpenseModal, PaymentModal } from '@/features/finances/finances-forms'
+import { ExpenseModal, PaymentModal, CapitalModal } from '@/features/finances/finances-forms'
 import type { InventoryItem } from '@/lib/supabase'
 import type { InvestorAccount } from '@/lib/calculations'
 
@@ -63,6 +63,7 @@ function AppRoutes() {
   const [showExpense, setShowExpense] = useState(false)
   const [showPayment, setShowPayment] = useState(false)
   const [paymentInvestor, setPaymentInvestor] = useState<InvestorAccount | null>(null)
+  const [showCapital, setShowCapital] = useState(false)
 
   // Action handlers shared across pages
   const handleAddItem = () => {
@@ -98,7 +99,7 @@ function AppRoutes() {
   return (
     <>
       <Routes>
-        <Route element={<Layout onAddItem={handleAddItem} />}>
+        <Route element={<Layout onAddItem={handleAddItem} onAddCapital={() => setShowCapital(true)} />}>
           <Route
             index
             element={
@@ -159,6 +160,10 @@ function AppRoutes() {
         open={showPayment}
         onOpenChange={setShowPayment}
         investor={paymentInvestor}
+      />
+      <CapitalModal
+        open={showCapital}
+        onOpenChange={setShowCapital}
       />
     </>
   )

@@ -114,6 +114,18 @@ export default function DashboardPage({
                 <span>Ventas Totales:</span>
                 <span className="text-emerald-600 font-medium">+{stats.totalSales}</span>
               </div>
+              {stats.totalCapitalContributions > 0 && (
+                <div className="flex justify-between">
+                  <span>Capital Aportado:</span>
+                  <span className="text-emerald-600 font-medium">+{stats.totalCapitalContributions}</span>
+                </div>
+              )}
+              {stats.totalClientPrepayments > 0 && (
+                <div className="flex justify-between">
+                  <span>Prepagos Clientes:</span>
+                  <span className="text-emerald-600 font-medium">+{stats.totalClientPrepayments}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Gastos Operativos:</span>
                 <span className="text-red-500">-{stats.operationalExpenses}</span>
@@ -149,10 +161,18 @@ export default function DashboardPage({
           {/* 4. Investor Debt */}
           <Card className="p-5 border-l-4 border-l-purple-500">
             <h3 className="font-bold text-sm mb-1 text-gray-900">Deuda Total Inversores</h3>
-            <p className="text-2xl font-bold text-purple-700 mb-2">
+            <p className="text-2xl font-bold text-purple-700 mb-1">
               {formatCurrency(stats.totalDebt)}
             </p>
             <p className="text-xs text-gray-400">Capital + Ganancias Pendientes</p>
+            {stats.cashDebt > 0 && (
+              <div className="mt-3 pt-3 border-t border-gray-100 flex justify-between items-center">
+                <span className="text-[10px] text-gray-500">Listo para pagar (en caja):</span>
+                <span className="text-xs font-bold text-purple-600 bg-purple-50 px-2 py-0.5 rounded">
+                  {formatCurrency(stats.cashDebt)}
+                </span>
+              </div>
+            )}
           </Card>
 
           {/* 5. Expense Summary */}
@@ -287,6 +307,14 @@ export default function DashboardPage({
                                 {item.investor}
                               </Badge>
                             )}
+                            {item.client_prepayment > 0 && (
+                              <Badge
+                                color="yellow"
+                                className="px-1 text-[9px] py-0"
+                              >
+                                Prepago: Bs {item.client_prepayment}
+                              </Badge>
+                            )}
                           </div>
                         </td>
                         <td className="px-4 py-2">
@@ -385,7 +413,7 @@ export default function DashboardPage({
 
       {/* Cash Breakdown Dialog */}
       <Dialog open={showCashBreakdown} onOpenChange={setShowCashBreakdown}>
-        <DialogContent className="max-w-xs">
+        <DialogContent className="max-w-sm">
           <DialogHeader className="flex flex-row justify-between items-center">
             <DialogTitle className="text-gray-800">Desglose de Caja</DialogTitle>
             <button
@@ -396,32 +424,90 @@ export default function DashboardPage({
             </button>
           </DialogHeader>
           <div className="p-5 space-y-4">
+            {/* Big number: total physical cash */}
             <div className="text-center pb-4 border-b border-gray-100">
-              <p className="text-xs text-gray-500 uppercase font-bold mb-1">TOTAL FÍSICO</p>
+              <p className="text-xs text-gray-500 uppercase font-bold mb-1">TOTAL FÍSICO EN CAJA</p>
               <p className="text-3xl font-bold text-gray-900">
                 {formatCurrency(stats.cashOnHand)}
               </p>
-              <p className="text-[10px] text-gray-400 mt-1">Dinero real en cuentas</p>
+              <p className="text-[10px] text-gray-400 mt-1">Dinero real disponible</p>
             </div>
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <div>
-                  <p className="text-sm font-bold text-purple-700">Deuda Inversores</p>
-                  <p className="text-[10px] text-gray-400">Capital + Ganancias</p>
-                </div>
-                <span className="font-bold text-red-500">
-                  - {formatCurrency(stats.totalDebt)}
-                </span>
+
+            {/* Breakdown: inflows and outflows */}
+            <div className="space-y-1.5">
+              <p className="text-[10px] text-gray-500 uppercase font-bold mb-1">Cómo se compone</p>
+              <div className="flex justify-between text-xs">
+                <span className="text-gray-500">Ventas Totales</span>
+                <span className="text-emerald-600 font-medium">+{formatCurrency(stats.totalSales)}</span>
               </div>
-              <div className="flex justify-between items-center pt-2 border-t border-dashed border-gray-200">
-                <div>
-                  <p className="text-sm font-bold text-emerald-700">Tu Disponibilidad</p>
-                  <p className="text-[10px] text-gray-400">Dinero libre para usar</p>
+              {stats.totalCapitalContributions > 0 && (
+                <div className="flex justify-between text-xs">
+                  <span className="text-gray-500">Capital Aportado</span>
+                  <span className="text-emerald-600 font-medium">+{formatCurrency(stats.totalCapitalContributions)}</span>
                 </div>
-                <span className="font-bold text-emerald-600 text-lg">
-                  {formatCurrency(stats.ownerCash)}
-                </span>
+              )}
+              {stats.totalClientPrepayments > 0 && (
+                <div className="flex justify-between text-xs">
+                  <span className="text-gray-500">Prepagos Clientes</span>
+                  <span className="text-emerald-600 font-medium">+{formatCurrency(stats.totalClientPrepayments)}</span>
+                </div>
+              )}
+              {stats.operationalExpenses > 0 && (
+                <div className="flex justify-between text-xs">
+                  <span className="text-gray-500">Gastos Operativos</span>
+                  <span className="text-red-500">-{formatCurrency(stats.operationalExpenses)}</span>
+                </div>
+              )}
+              {stats.personalExpenses > 0 && (
+                <div className="flex justify-between text-xs">
+                  <span className="text-gray-500">Gastos Personales</span>
+                  <span className="text-red-500">-{formatCurrency(stats.personalExpenses)}</span>
+                </div>
+              )}
+              {stats.totalInventoryPaidFromCash > 0 && (
+                <div
+                  className="flex justify-between text-xs cursor-pointer hover:bg-gray-50 rounded px-1 -mx-1 py-0.5 group/cash"
+                  onClick={() => { setShowCashBreakdown(false); onNavigateInventory() }}
+                  title="Ver detalle en Inventario"
+                >
+                  <span className="text-gray-500 group-hover/cash:text-blue-600 flex items-center">
+                    Compras desde Caja <ExternalLink size={10} className="ml-1 opacity-0 group-hover/cash:opacity-100" />
+                  </span>
+                  <span className="text-red-500">-{formatCurrency(stats.totalInventoryPaidFromCash)}</span>
+                </div>
+              )}
+              {stats.totalAdvancedByOwner > 0 && (
+                <div className="flex justify-between text-xs">
+                  <span className="text-gray-500">Adelantos (costos extras)</span>
+                  <span className="text-red-500">-{formatCurrency(stats.totalAdvancedByOwner)}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Your money vs investor money */}
+            <div className="pt-3 border-t border-gray-100 space-y-2">
+              <div className="bg-emerald-50 rounded-lg p-3 border border-emerald-100">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <p className="text-xs font-bold text-emerald-800">Tuyo para reinvertir</p>
+                    <p className="text-[10px] text-emerald-600">Libre de compromisos</p>
+                  </div>
+                  <span className={`text-lg font-bold ${stats.ownerCash >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                    {formatCurrency(stats.ownerCash)}
+                  </span>
+                </div>
               </div>
+              {stats.investorsCashList.filter(i => i.totalOwed > 0).length > 0 && (
+                <div className="bg-purple-50 rounded-lg p-3 border border-purple-100 space-y-2">
+                  <p className="text-xs font-bold text-purple-800">De inversores en caja</p>
+                  {stats.investorsCashList.filter(i => i.totalOwed > 0).map(inv => (
+                    <div key={inv.name} className="flex justify-between items-center text-xs">
+                      <span className="text-purple-700">{inv.name}</span>
+                      <span className="font-bold text-purple-600">{formatCurrency(inv.totalOwed)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </DialogContent>

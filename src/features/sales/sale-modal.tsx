@@ -29,7 +29,7 @@ export default function SaleModal({ open, onOpenChange, item }: SaleModalProps) 
 
   useEffect(() => {
     if (open && item) {
-      setPrice('')
+      setPrice(item.expected_sell_price > 0 ? String(item.expected_sell_price) : '')
       setType('whole')
       setDecantSize(5)
       setOwnerAmount(0)
@@ -115,6 +115,37 @@ export default function SaleModal({ open, onOpenChange, item }: SaleModalProps) 
           <p className="text-xs text-gray-500">{item.name}</p>
         </DialogHeader>
         <div className="p-5 space-y-6">
+          {/* Client Pre-payment Info */}
+          {item.client_prepayment > 0 && (
+            <div className="bg-amber-50 p-3 rounded-lg border border-amber-200">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-bold text-amber-800">Prepago de Cliente</span>
+                {item.client_name && (
+                  <span className="text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
+                    {item.client_name}
+                  </span>
+                )}
+              </div>
+              <div className="flex justify-between text-xs text-amber-700">
+                <span>Ya pagado:</span>
+                <span className="font-bold">Bs {item.client_prepayment}</span>
+              </div>
+              {Number(price) > 0 && (
+                <div className="flex justify-between text-xs mt-1 pt-1 border-t border-amber-200">
+                  <span className="text-amber-800 font-medium">Restante por cobrar:</span>
+                  <span className={`font-bold ${Number(price) - item.client_prepayment > 0 ? 'text-amber-900' : 'text-emerald-600'}`}>
+                    Bs {Math.max(0, Number(price) - item.client_prepayment)}
+                  </span>
+                </div>
+              )}
+              {!Number(price) && item.expected_sell_price === 0 && (
+                <p className="text-[10px] text-amber-600 italic mt-1">
+                  Define el precio de venta para ver cuánto falta por cobrar
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Type Toggle */}
           <div className="flex bg-gray-100 p-1 rounded-lg">
             <button

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useAuth } from '@/features/auth/use-auth'
+import { useAuth, AuthProvider } from '@/features/auth/use-auth'
 import { WorkspaceProvider } from '@/features/workspaces/use-workspace'
 import WorkspaceGate from '@/features/workspaces/workspace-gate'
 import LoginPage from '@/features/auth/login-page'
@@ -172,15 +172,17 @@ function AppRoutes() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthGate>
-          <WorkspaceProvider>
-            <WorkspaceGate>
-              <AppRoutes />
-            </WorkspaceGate>
-          </WorkspaceProvider>
-        </AuthGate>
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <AuthGate>
+            <WorkspaceProvider>
+              <WorkspaceGate>
+                <AppRoutes />
+              </WorkspaceGate>
+            </WorkspaceProvider>
+          </AuthGate>
+        </BrowserRouter>
+      </AuthProvider>
     </QueryClientProvider>
   )
 }

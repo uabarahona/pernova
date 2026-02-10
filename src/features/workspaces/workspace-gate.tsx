@@ -17,7 +17,7 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
   const { data: invitations = [], isLoading: invLoading } = usePendingInvitations()
   const acceptInvitation = useAcceptInvitation()
 
-  if (loading || invLoading) {
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="flex items-center space-x-2">
@@ -31,6 +31,18 @@ export default function WorkspaceGate({ children }: { children: React.ReactNode 
   // If user has workspaces and one is selected, show app
   if (workspaces.length > 0) {
     return <>{children}</>
+  }
+
+  // Only block on invitations when showing the no-workspace screen
+  if (invLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="flex items-center space-x-2">
+          <Loader2 size={20} className="animate-spin" />
+          <span className="text-sm text-gray-500">Cargando espacios...</span>
+        </div>
+      </div>
+    )
   }
 
   // No workspaces — show creation/invitation screen

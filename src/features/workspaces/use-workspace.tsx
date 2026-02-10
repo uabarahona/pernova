@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { WorkspaceRow, WorkspaceMemberRow } from '@/lib/supabase'
 
@@ -22,9 +22,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     () => localStorage.getItem(STORAGE_KEY)
   )
   const [loading, setLoading] = useState(true)
+  const hasFetchedOnce = useRef(false)
 
   const fetchWorkspaces = useCallback(async () => {
-    setLoading(true)
+    // Only show full-screen loading on initial load, not on refetches
+    if (!hasFetchedOnce.current) {
+      setLoading(true)
+    }
     try {
       // Fetch memberships for this user
       const { data: memberData, error: memberError } = await supabase
@@ -74,6 +78,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       console.error('Error fetching workspaces:', err)
     } finally {
       setLoading(false)
+      hasFetchedOnce.current = true
     }
   }, [])
 
